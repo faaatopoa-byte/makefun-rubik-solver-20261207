@@ -8,13 +8,13 @@ A solver for the 3x3x3 Rubik's Cube, written for the make.fun bounty [Build the 
 
 ## How it works
 
-The solver is a two-phase Kociemba search written from scratch in one file, `main.ts`. Phase 1 drives the cube into the G1 subgroup, where every piece is oriented and the four slice edges sit in the slice. Phase 2 then solves the cube inside that subgroup with its ten moves, optimally for each phase-1 result it tries. All move tables and pruning tables are built by breadth-first search at startup, which takes a few seconds.
+The solver is a two-phase Kociemba search written from scratch in one file, `main.ts`. Phase 1 drives the cube into the G1 subgroup, where every piece is oriented and the four slice edges sit in the slice. Phase 2 then solves the cube inside that subgroup with its ten moves, optimally for each phase-1 result it tries. All move tables and pruning tables are built by breadth-first search at startup, which takes about 1.3 seconds.
 
 A plain two-phase search stops at solutions around 20 moves. This one keeps going:
 
 - It searches six orientations of the cube: three choices of which axis plays the up-down role, each also searched as the inverse cube. Some cubes solve shorter from a different axis.
-- A pattern database over corner permutation and slice gives a lower bound on the total remaining length, not just on phase 1. Branches that cannot beat the current best total are cut early, which keeps the deeper phase-1 rounds affordable.
-- The ten cubes share one node pool. Cheap rounds run for every cube first, then the pool goes to the cubes whose best solution is still longest, in stages of increasing phase-1 length. Traversals resume where a budget cut them off, so no work is repeated.
+- A pattern database gives a lower bound on the total remaining length, not just on phase 1. It is a quotient of the corner-permutation and slice projection, with slice states grouped by their slice-only distance. Branches that cannot beat the current best total are cut early, which keeps the deeper phase-1 rounds affordable.
+- The ten cubes share one node pool of 40 million nodes. Bound-12 rounds run for every cube first, least-spent cube first, so all ten make progress. The rest of the pool deep-dives: the cube whose best solution is still longest gets concentrated bound-13 rounds, where the improving leaves sit deep in one orientation's traversal. Traversals resume where a budget cut them off, so no work is repeated.
 - Phase-1 sequences may pass through G1 and leave it again. The excursion sometimes reaches a G1 state with a shorter phase 2 than any first-entry state.
 - A reducer merges neighbouring turns of one face at the seam between the phases, including turns separated by an opposite-face turn.
 
@@ -32,4 +32,6 @@ Each `cube.txt` holds a 54-letter facelet string in U, R, F, D, L, B order. Each
 
 ## Measured results
 
-On the kit's practice set the solver scores 700,237 with solution lengths of 16 to 20 moves, against 585,405 for the kit's baseline solver on the same set. On five synthetic sets drawn with the kit's own generator it beat the baseline by 102,000 to 174,000 points per set. A full ten-cube run takes about 30 seconds of CPU time on the development machine, well inside the 60 second limit, and repeated runs produce identical output files.
+On the kit's practice set the solver scores 725,519, with solution lengths of 19, 18, 19, 19, 19, 19, 20, 18, 19, and 16 moves. The kit's baseline solver scores 585,405 on the same set. On five synthetic sets drawn with the kit's own generator (seeds 20261207, 11235813, 987654321, 555000111, and 42424242) it scored 734,341, 777,209, 748,104, 709,158, and 747,793, an average of 743,321. The baseline averaged 575,773 on those sets, so the margin ran from about 129,000 to 187,000 points per set.
+
+Timing on the development machine: table startup takes about 1.3 seconds, and a full ten-cube run takes about 21 seconds of wall time on the practice set and 20 to 22 seconds on the synthetic sets, well inside the 60 second limit. Repeated runs produce byte-identical output files, and the solver also runs cleanly under a 256 MB heap cap.
